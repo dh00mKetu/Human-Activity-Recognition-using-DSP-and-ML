@@ -23,8 +23,9 @@ positive_fft_time_to_freq=fft_time_to_freq[0:(len(fft_time_to_freq))//2]#removed
 
 
 
-if __name__ == "__main__": 
-    figure,axes = plt.subplots(1,2)
+if __name__ == "__main__":
+ 
+    figure,axes = plt.subplots(1,2, figsize=(19.2, 10.6))
     axes[0].plot(time,body_acc_x_train[0],color="blue")
     axes[0].set_title("Time Spectrum of the Body Acc Data",fontsize=20)
     axes[0].set_xlabel("Time(sec)",size=18)
@@ -39,6 +40,7 @@ if __name__ == "__main__":
     axes[1].set_ylabel("Magnitude",size=18)
     axes[1].minorticks_on()
     axes[1].grid(visible=True,axis="both")
+    plt.savefig("figures/uci_human_act.png", dpi=600, bbox_inches="tight")
     plt.show()
 
 

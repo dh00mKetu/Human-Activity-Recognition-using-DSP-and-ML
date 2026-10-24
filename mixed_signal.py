@@ -30,7 +30,7 @@ if __name__ == "__main__":
 #but at the same time prevent this entire code from executing, as that would result in multiple outputs, specifically the output of this file
 #being printed right before the actual desired output of that code file
 
-
+    plt.figure(figsize=(19.2, 10.6))
     plt.plot(time,clean_wave,label="Clean")
     plt.plot(time,mixed_signal,label="Noisy")
     plt.legend(fontsize=15)
@@ -39,4 +39,5 @@ if __name__ == "__main__":
     plt.title("Clean Sine Wave v/s Noisy Signal(5 Hz + Gaussian Noise)",size=25)
     plt.grid(True,axis="both",linestyle="--")
     plt.minorticks_on()
+    plt.savefig("figures/mixed_signal.png", dpi=600, bbox_inches="tight")
     plt.show()

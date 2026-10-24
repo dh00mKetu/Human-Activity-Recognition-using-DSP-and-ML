@@ -10,7 +10,8 @@ filtered_body_acc_x_train=signal.filtfilt(b,a,uci_human_act.body_acc_x_train)
 
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
+    plt.figure(figsize=(19.2, 10.6)) 
     plt.plot(uci_human_act.time,filtered_body_acc_x_train[0],label="Filtered",color="red")
     plt.plot(uci_human_act.time,uci_human_act.body_acc_x_train[0],label="Original",color="blue")
     plt.xlabel("Time(sec)",size=18)
@@ -19,4 +20,5 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True,axis="both",linestyle="--")
     plt.minorticks_on()
+    plt.savefig("figures/filter_uci_har.png", dpi=600, bbox_inches="tight")
     plt.show()
