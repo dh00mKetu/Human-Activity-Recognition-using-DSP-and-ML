@@ -1,66 +1,242 @@
-**CONTEXT BRIEF: Signal Denoising and Classification Project**
+# Human Activity Recognition using DSP and ML
 
-**1. Title and goal**
-"Noise-Robust Signal Classification using DSP and ML". The project builds an end-to-end pipeline: noisy signal → FFT analysis → Butterworth filtering → feature extraction → classifier. Its research question is whether DSP-based preprocessing measurably improves feature-based classification.
+An end-to-end signal processing and machine learning pipeline for classifying human activities from smartphone accelerometer signals using FFT analysis, Butterworth filtering, handcrafted features and logistic regression.
 
-**2. Related coursework**
-Network Analysis & Synthesis (filter design), Integral Transforms & Complex Analysis (Fourier theory), Probability & Random Variables (noise modelling, logistic regression as a probabilistic model).
+The implementation evaluates whether additional filtering improves classification and how retaining gravitational acceleration affects posture recognition.
 
-**3. Tools**
-Python 3.12, NumPy, SciPy (`scipy.signal`), Matplotlib, scikit-learn, Git.
+## Key Results
 
-**4. Phase 1: synthetic validation**
-- 5 Hz sine plus Gaussian noise (std 0.375, seed 0), fs = 1000 Hz, 1 s.
-- FFT showed a sharp 5 Hz peak over a flat noise floor (white noise).
-- Butterworth low-pass, order 4, cutoff 15 Hz, applied with `filtfilt` (zero-phase, so no time delay).
-- Cutoff reasoning: 3x the signal frequency leaves the peak untouched and removes noise across about 97% of the 0 to 500 Hz spectrum.
-- Considered a narrow band-pass at [4.75, 5.25] Hz and rejected it as the primary choice, because it only works by using the known ground-truth frequency. A low-pass is more realistic.
-- Noise reduction was confirmed visually. SNR was not computed.
-- Bug found and fixed independently: `np.linspace(0,1,1000)` gives spacing 1/999, so the true fs was about 999. Fixed by defining fs explicitly and using `np.arange`.
+| Input signal | Additional low-pass filter | Accuracy | Macro F1 |
+|---|---|---:|---:|
+| Body acceleration (X) | No | 53% | 0.48 |
+| Body acceleration (X) | Yes | 53% | 0.48 |
+| Total acceleration (X) | Yes | **73%** | **0.70** |
 
-**5. Phase 2: real data (UCI HAR)**
-- Dataset: UCI Human Activity Recognition Using Smartphones (Anguita et al., ESANN 2013). The raw Inertial Signals were used instead of the precomputed 561 features, to keep the DSP stage meaningful.
-- Each row is a window: 2.56 s, 128 samples at 50 Hz. There are 7352 windows in the `train/` folder, each labelled with one of 6 activities (1 WALKING, 2 WALKING_UPSTAIRS, 3 WALKING_DOWNSTAIRS, 4 SITTING, 5 STANDING, 6 LAYING).
-- Only one axis (X) was used. The dataset creators had already noise-filtered the signals, which the author discovered and treated as a finding.
-- Observed spectra: STANDING shows a near-0 Hz spike; WALKING shows a 1 to 3 Hz cluster (footstep cadence) plus harmonics.
-- Filter: Butterworth low-pass, order 3, 8 Hz, `filtfilt`.
-- Features per window: mean, standard deviation, peak amplitude (max absolute value), dominant frequency (argmax of the FFT magnitude bin index), spectral energy (sum of squared magnitudes over the first 64 bins). Squared magnitude was used because wave energy is proportional to amplitude squared.
-- Split: `GroupShuffleSplit`, 80/20, `random_state=42`, grouped by subject ID to prevent subject leakage. Verified with `np.isin` that no subject appears on both sides. The same seed was used for all runs so comparisons are fair.
-- Scaling: `StandardScaler`, fit on training data only. It was chosen over MinMax because of sensitivity to outliers.
-- Model: `LogisticRegression(random_state=42, max_iter=1000)`. The default 100 iterations did not converge.
-- Metrics: accuracy, precision, recall, F1 (classification report) and confusion matrix.
+- 7,352 input windows and six activity classes.
+- Five handcrafted features extracted from a single accelerometer axis.
+- 1,801 evaluation windows from held-out subjects.
+- 20 percentage-point accuracy improvement when switching from filtered body acceleration to filtered total acceleration.
+- Additional filtering of body acceleration produced no measurable improvement at the reported precision.
 
-**6. Results (test set: 1801 windows from held-out subjects)**
+## System Architecture
 
-| Signal | Filtered | Accuracy | Macro F1 |
-|---|---|---|---|
-| body_acc_x | No | 0.53 | 0.48 |
-| body_acc_x | Yes | 0.53 | 0.48 |
-| total_acc_x | Yes | 0.73 | 0.70 |
+```text
+Accelerometer Windows
+        |
+        v
+Optional Butterworth Low-Pass Filtering
+        |
+        v
+Time-Domain and FFT-Based Feature Extraction
+        |
+        v
+Subject-Grouped Train / Evaluation Split
+        |
+        v
+Standardization (fit on training data)
+        |
+        v
+Logistic Regression
+        |
+        v
+Activity Predictions and Evaluation
+```
 
-Chance is about 0.17.
-- With body_acc_x, class 4 (SITTING) had precision, recall and F1 of 0.00, confused almost entirely with STANDING and LAYING.
-- With total_acc_x, LAYING reached 1.00 precision, recall and F1. Per-class F1: 0.72 / 0.41 / 0.72 / 0.62 / 0.75 / 1.00.
+A separate synthetic-signal experiment validates the filtering workflow before it is applied to accelerometer data.
 
-**7. Key findings and reasoning**
-1. Filtering did not improve accuracy. This is a null result with a credible cause: the dataset was already filtered, and filtering addresses noise, not missing information.
-2. SITTING/STANDING/LAYING confusion comes from missing posture information. `body_acc` has gravity removed, and only one axis was used.
-3. Hypothesis: `total_acc` retains gravity, so it should separate postures. Test: swap to `total_acc_x`. Result: accuracy rose from 0.53 to 0.73.
-4. The perfect LAYING score looked suspicious, so it was checked for leakage. The split was subject-grouped and scaling was train-only. The per-class mean of the mean feature supports a physical explanation: classes 1 to 4 sit around 0.95 to 1.00, while LAYING sits around 0.07 (gravity shifts off the X axis when lying down). The class 5 value was not recorded.
+## Synthetic Signal Processing
 
-**8. Limitations**
-- Single axis, single split, single model run, no cross-validation.
-- Only the `train/` folder was used, not the official `test/` folder.
-- Filter parameters were reasoned, not tuned.
-- `total_acc_x` was run only through the filtered pipeline.
-- Because the data was pre-filtered, the experiment cannot show whether filtering helps on genuinely noisy data.
-- SNR was not quantified. SVM was not run.
+A 5 Hz sinusoid is combined with additive Gaussian noise to examine the signal in both the time and frequency domains.
 
-**9. Future work**
-All three `total_acc` axes, SVM comparison, subject-grouped cross-validation, noisier data such as PhysioNet ECG.
+| Parameter | Value |
+|---|---:|
+| Signal frequency | 5 Hz |
+| Sampling frequency | 1,000 Hz |
+| Duration | 1 s |
+| Noise standard deviation | 0.375 |
+| Random seed | 0 |
 
-**10. Engineering practice**
-Git with incremental commits. Code organised as separate scripts sharing variables through imports (no function refactor). An `if __name__ == "__main__":` guard was used to stop plots running on import.
+![Synthetic noisy signal](figures/mixed_signal.png)
 
----
+### Frequency-Domain Analysis
 
+The Fast Fourier Transform (FFT) exposes the dominant 5 Hz component against a broadband noise floor.
+
+$$X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$$
+
+![FFT of the mixed signal](figures/fft_transformed_mixed_signal.png)
+
+### Butterworth Low-Pass Filtering
+
+A fourth-order Butterworth low-pass filter with a 15 Hz cutoff attenuates high-frequency noise while retaining the dominant sinusoidal component.
+
+Forward-backward filtering using SciPy's `filtfilt` avoids phase displacement in the filtered waveform.
+
+![Low-pass filtering of the synthetic signal](figures/low_pass_filter.png)
+
+Noise attenuation was assessed visually; SNR improvement was not quantified. Forward-backward filtering is an offline operation and is not a causal real-time implementation.
+
+## Accelerometer Dataset
+
+The pipeline uses the inertial signal files from the [UCI Human Activity Recognition Using Smartphones dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones), rather than its supplied 561-dimensional feature vectors.
+
+| Parameter | Value |
+|---|---:|
+| Sampling frequency | 50 Hz |
+| Samples per window | 128 |
+| Window duration | 2.56 s |
+| Windows used | 7,352 |
+| Accelerometer axes used per experiment | 1 (X) |
+| Activity classes | 6 |
+
+The six classes are walking, walking upstairs, walking downstairs, sitting, standing and laying (dataset label).
+
+![Human activity accelerometer analysis](figures/uci_human_act.png)
+
+Walking exhibits prominent low-frequency periodic components, while standing exhibits a strong near-DC component in the observed spectra.
+
+### Accelerometer Filtering
+
+| Parameter | Value |
+|---|---:|
+| Filter | Butterworth low-pass |
+| Order | 3 |
+| Cutoff frequency | 8 Hz |
+| Application | Forward-backward (`filtfilt`) |
+
+![Filtering UCI HAR accelerometer signals](figures/filter_uci_har.png)
+
+The distributed inertial signals have already undergone preprocessing by the dataset creators. This experiment therefore evaluates the effect of *additional* filtering, not filtering against completely unprocessed sensor measurements.
+
+## Feature Extraction
+
+Each 128-sample window is represented by five scalar features computed directly from its signal samples and FFT.
+
+| Feature | Domain | Computation |
+|---|---|---|
+| Mean | Time | Average acceleration |
+| Standard deviation | Time | Variation around the mean |
+| Peak amplitude | Time | Maximum absolute sample |
+| Dominant frequency bin | Frequency | Index of maximum FFT magnitude |
+| Spectral energy | Frequency | Sum of squared FFT magnitudes over the first 64 bins |
+
+The resulting feature matrix contains 7,352 rows and five columns. Spectral energy here refers to the implemented FFT-based feature, rather than a normalized physical energy measurement.
+
+## Classification and Evaluation
+
+A logistic regression classifier is trained using scikit-learn.
+
+| Parameter | Value |
+|---|---|
+| Classifier | Logistic regression |
+| Maximum iterations | 1,000 |
+| Split strategy | GroupShuffleSplit |
+| Subject split | 80/20 |
+| Random state | 42 |
+| Feature scaling | StandardScaler |
+
+Subject IDs are used as grouping variables to prevent windows from the same person appearing in both training and evaluation sets. The scaler is fitted only on training features and then applied to evaluation features.
+
+All reported configurations use the same split seed. Evaluation includes accuracy, per-class precision, recall, F1 and confusion matrices.
+
+## Experimental Findings
+
+### Additional Filtering vs. Baseline
+
+Both body-acceleration configurations achieved 53% accuracy and 0.48 macro F1. Additional low-pass filtering did not improve the reported classification metrics on these already-preprocessed signals.
+
+### Body Acceleration vs. Total Acceleration
+
+Body acceleration excludes the estimated gravitational component. Total acceleration retains it, providing information about smartphone orientation that can help distinguish stationary postures.
+
+Switching to filtered total acceleration increased accuracy to 73% and macro F1 to 0.70. Sitting had zero F1 in the body-acceleration experiment, while laying achieved perfect precision and recall in the filtered total-acceleration experiment.
+
+| Activity | Filtered total acceleration F1 |
+|---|---:|
+| Walking | 0.72 |
+| Walking upstairs | 0.41 |
+| Walking downstairs | 0.72 |
+| Sitting | 0.62 |
+| Standing | 0.75 |
+| Laying | 1.00 |
+
+The mean acceleration feature offers a physical explanation for the improved posture separation: the observed X-axis mean for laying was substantially lower than for several other activities, consistent with a change in orientation relative to gravity.
+
+The perfect laying score applies only to the evaluated split. Unfiltered total acceleration was not evaluated, so the contribution of additional filtering to total-acceleration performance remains unknown.
+
+## Repository Structure
+
+```text
+.
+├── mixed_signal.py                  # Synthetic signal generation
+├── fft_transformed_mixed_signal.py  # Frequency-domain analysis
+├── low_pass_filter.py               # Synthetic signal filtering
+├── uci_human_act.py                 # Accelerometer signal analysis
+├── filter_uci_har.py                # Accelerometer filtering
+├── ml_pipeline.py                   # Baseline classification
+├── filtered_data_ml_pipeline.py     # Filtered signal classification
+├── figures/                        # Signal processing visualizations
+├── human+activity+recognition+using+smartphones/
+├── PROJECT_NOTEBOOK.md
+└── README.md
+```
+
+## Running the Project
+
+### 1. Set up the environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install numpy scipy matplotlib scikit-learn
+```
+
+### 2. Run the synthetic signal experiments
+
+```bash
+python mixed_signal.py
+python fft_transformed_mixed_signal.py
+python low_pass_filter.py
+```
+
+### 3. Analyze and filter accelerometer signals
+
+```bash
+python uci_human_act.py
+python filter_uci_har.py
+```
+
+Keep the UCI HAR dataset in the directory expected by the scripts.
+
+### 4. Run the classification pipelines
+
+```bash
+python ml_pipeline.py
+python filtered_data_ml_pipeline.py
+```
+
+Select the appropriate body- or total-acceleration input in the scripts to reproduce the corresponding configuration.
+
+## Technologies
+
+- Python 3.12
+- NumPy
+- SciPy
+- Matplotlib
+- scikit-learn
+- Digital signal processing
+- Feature-based machine learning
+
+## Limitations and Future Work
+
+- Extend feature extraction to all three accelerometer axes.
+- Evaluate unfiltered total acceleration to complete the filtering comparison.
+- Use subject-grouped cross-validation and the official held-out test partition.
+- Compare alternative classifiers and tune filter parameters.
+- Quantify denoising performance using SNR and evaluate genuinely noisy signals.
+
+The current results are based on one subject-grouped split of the dataset's training partition, not the official test partition.
+
+## Dataset Attribution
+
+Anguita et al., *Human Activity Recognition on Smartphones Using a Multiclass Hardware-Friendly Support Vector Machine* / UCI Human Activity Recognition Using Smartphones dataset (2012–2013). [Dataset and citation information](https://doi.org/10.24432/C54S4K).
