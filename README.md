@@ -8,15 +8,15 @@ The implementation evaluates whether additional filtering improves classificatio
 
 | Input signal | Additional low-pass filter | Accuracy | Macro F1 |
 |---|---|---:|---:|
-| Body acceleration (X) | No | 53% | 0.48 |
-| Body acceleration (X) | Yes | 53% | 0.48 |
-| Total acceleration (X) | Yes | **73%** | **0.70** |
+| Body acceleration (X) | No | 53.25% | 0.48 |
+| Body acceleration (X) | Yes | 53.19% | 0.48 |
+| Total acceleration (X) | Yes | **73.40%** | **0.70** |
 
 - 7,352 input windows and six activity classes.
 - Five handcrafted features extracted from a single accelerometer axis.
 - 1,801 evaluation windows from held-out subjects.
-- 20 percentage-point accuracy improvement when switching from filtered body acceleration to filtered total acceleration.
-- Additional filtering of body acceleration produced no measurable improvement at the reported precision.
+- 20.21 percentage-point accuracy improvement when switching from filtered body acceleration to filtered total acceleration.
+- Additional filtering of body acceleration did not improve accuracy on this split (53.25% versus 53.19%).
 
 ## System Architecture
 
@@ -62,7 +62,9 @@ A 5 Hz sinusoid is combined with additive Gaussian noise to examine the signal i
 
 The Fast Fourier Transform (FFT) exposes the dominant 5 Hz component against a broadband noise floor.
 
-$$X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$$
+$$
+X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}
+$$
 
 ![FFT of the mixed signal](figures/fft_transformed_mixed_signal.png)
 
@@ -139,17 +141,32 @@ Subject IDs are used as grouping variables to prevent windows from the same pers
 
 All reported configurations use the same split seed. Evaluation includes accuracy, per-class precision, recall, F1 and confusion matrices.
 
+### Confusion Matrix Comparison
+
+![Confusion Matrix Comparison](figures/confusion_matrices.png)
+
+| Metric | Unfiltered body | Filtered body | Filtered total |
+|---|---:|---:|---:|
+| Correct predictions | 959 | 958 | 1,322 |
+| Sitting recall | 0.00% | 0.00% | 50.51% |
+| Standing recall | 54.52% | 55.45% | 88.47% |
+| Laying recall | 71.90% | 72.21% | 100.00% |
+
+Switching from filtered body acceleration to filtered total acceleration increased accuracy from 53.19% to 73.40%. Of the net increase of 364 correct predictions, 346 (approximately 95%) came from sitting, standing and laying. This supports the hypothesis that gravitational information improves posture discrimination.
+
+All three experiments were evaluated on the same 1,801 signal windows using an identical subject-grouped split. Improvements are specific to this evaluation; upstairs recall, for example, did not improve.
+
 ## Experimental Findings
 
 ### Additional Filtering vs. Baseline
 
-Both body-acceleration configurations achieved 53% accuracy and 0.48 macro F1. Additional low-pass filtering did not improve the reported classification metrics on these already-preprocessed signals.
+The unfiltered and additionally filtered body-acceleration configurations achieved 53.25% and 53.19% accuracy, respectively, with macro F1 of 0.48 in both cases. Additional low-pass filtering did not improve performance on these already-preprocessed signals.
 
 ### Body Acceleration vs. Total Acceleration
 
 Body acceleration excludes the estimated gravitational component. Total acceleration retains it, providing information about smartphone orientation that can help distinguish stationary postures.
 
-Switching to filtered total acceleration increased accuracy to 73% and macro F1 to 0.70. Sitting had zero F1 in the body-acceleration experiment, while laying achieved perfect precision and recall in the filtered total-acceleration experiment.
+Switching to filtered total acceleration increased accuracy to 73.40% and macro F1 to 0.70. Sitting had zero F1 in the body-acceleration experiment, while laying achieved perfect precision and recall in the filtered total-acceleration experiment.
 
 | Activity | Filtered total acceleration F1 |
 |---|---:|
@@ -175,7 +192,11 @@ The perfect laying score applies only to the evaluated split. Unfiltered total a
 ├── filter_uci_har.py                # Accelerometer filtering
 ├── ml_pipeline.py                   # Baseline classification
 ├── filtered_data_ml_pipeline.py     # Filtered signal classification
-├── figures/                        # Signal processing visualizations
+├── plot_confusion_matrices.py      # Classification visualization
+├── cm_body_raw.npy                 # Unfiltered body acceleration
+├── cm_body_filtered.npy            # Filtered body acceleration
+├── cm_total_filtered.npy           # Filtered total acceleration
+├── figures/                        # Signal and classification visualizations
 ├── human+activity+recognition+using+smartphones/
 ├── PROJECT_NOTEBOOK.md
 └── README.md
@@ -215,7 +236,19 @@ python ml_pipeline.py
 python filtered_data_ml_pipeline.py
 ```
 
-Select the appropriate body- or total-acceleration input in the scripts to reproduce the corresponding configuration.
+Run the baseline pipeline with body acceleration. For the filtered configurations, select the corresponding body- or total-acceleration input in the data-loading script and run the filtered pipeline separately for each signal. Keep the subject grouping, split seed and classifier settings unchanged.
+
+To regenerate the confusion matrices, save the output of `confusion_matrix(y_test, predict_clf)` using `np.save()` with the corresponding filename: `cm_body_raw.npy`, `cm_body_filtered.npy`, or `cm_total_filtered.npy`. Save each matrix only after running its matching experiment.
+
+### 5. Visualize the classification results
+
+With the three saved matrices in the project root:
+
+```bash
+python plot_confusion_matrices.py
+```
+
+The comparison figure is saved to `figures/confusion_matrices.png`.
 
 ## Technologies
 
@@ -239,4 +272,4 @@ The current results are based on one subject-grouped split of the dataset's trai
 
 ## Dataset Attribution
 
-Anguita et al., *Human Activity Recognition on Smartphones Using a Multiclass Hardware-Friendly Support Vector Machine* / UCI Human Activity Recognition Using Smartphones dataset (2012–2013). [Dataset and citation information](https://doi.org/10.24432/C54S4K).
+Anguita, D., Ghio, A., Oneto, L., Parra, X., & Reyes-Ortiz, J. L. (2012). *Human Activity Recognition Using Smartphones*. UCI Machine Learning Repository. [Dataset and citation information](https://doi.org/10.24432/C54S4K).
