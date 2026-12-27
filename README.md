@@ -1,7 +1,5 @@
 **CONTEXT BRIEF: Signal Denoising and Classification Project**
 
-*Instructions for the assistant: use only the facts below to help write a project report. Do not invent results, datasets, metrics or methods. Where something is marked "not done" or "limitation", keep it that way. The author is a 2nd-year ECE B.Tech student, and this is their first ML/DSP project, so the tone should be honest and academic rather than inflated.*
-
 **1. Title and goal**
 "Noise-Robust Signal Classification using DSP and ML". The project builds an end-to-end pipeline: noisy signal → FFT analysis → Butterworth filtering → feature extraction → classifier. Its research question is whether DSP-based preprocessing measurably improves feature-based classification.
 
