@@ -47,3 +47,5 @@ predict_clf=clf.predict(X_test_scaled)
 print(classification_report(y_test,predict_clf))
 print(confusion_matrix(y_test,predict_clf))
 
+np.save("cm_total_filtered.npy", confusion_matrix(y_test, predict_clf))
+

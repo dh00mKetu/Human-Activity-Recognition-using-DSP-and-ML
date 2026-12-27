@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 np.set_printoptions(precision=2, floatmode='fixed')
 #accelerometer data as the x axis
-body_acc_x_train=np.loadtxt("human+activity+recognition+using+smartphones/UCI HAR Dataset/train/Inertial Signals/body_acc_x_train.txt")
+body_acc_x_train=np.loadtxt("human+activity+recognition+using+smartphones/UCI HAR Dataset/train/Inertial Signals/total_acc_x_train.txt")
 #labels(the activities which are being performed, denoted by their no. not names, check uci har repo to match names with no.s)
 y_text=np.loadtxt("human+activity+recognition+using+smartphones/UCI HAR Dataset/train/y_train.txt")
 
